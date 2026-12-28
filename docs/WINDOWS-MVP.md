@@ -49,3 +49,15 @@ The GitHub Actions workflow uses a Windows x64 runner and CMake/MSVC, runs `self
 ## Safety
 
 This is unsigned development software, not a production security product. Test in a disposable Windows VM first. Keep an administrator recovery route. The user remains responsible for Windows firewall, DNS, network, and hosts-file configuration. Do not use strict enforcement that prevents emergency access or system recovery.
+
+## First Windows CI measurement (2026-12-28)
+
+The x64 Release build compiled and its self-test passed on a GitHub-hosted Windows runner. The 15-second idle probe recorded:
+
+| Metric | Observed value |
+|---|---:|
+| Peak process working set | 3.89 MiB |
+| Peak private bytes | 0.74 MiB |
+| Executable file size | 306,688 bytes |
+
+This is a single CI observation of the idle probe process, not a representative stress test or a guarantee for all PCs. The next validation must measure repeated runs, actual hosts-file operations, larger domain sets, and long-duration operation on supported Windows laptop builds. The executable has no always-on service in this MVP, so these figures must not be generalized to a future full product.
