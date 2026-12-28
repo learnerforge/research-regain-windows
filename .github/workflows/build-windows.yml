@@ -1,0 +1,44 @@
+name: Build Windows MVP
+
+on:
+  push:
+    branches: [research/05-roadmap-traceability]
+    paths: ['src/**', 'CMakeLists.txt', '.github/workflows/build-windows.yml', 'README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure x64 Release build
+        run: cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+      - name: Compile native executable
+        run: cmake --build build --config Release --parallel
+      - name: Run self-test
+        run: .\\build\\Release\\FocusGuard.exe self-test
+      - name: Report executable size
+        shell: pwsh
+        run: (Get-Item .\\build\\Release\\FocusGuard.exe).Length
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusGuard-windows-x64-preview
+          path: build/Release/FocusGuard.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish preview executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = 'focusguard-mvp-preview'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag .\\build\\Release\\FocusGuard.exe --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes 'Unsigned early preview build. Domain blocking only; read README and docs before using.'
+          } else {
+            gh release upload $tag .\\build\\Release\\FocusGuard.exe --repo $env:GITHUB_REPOSITORY --clobber
+          }
