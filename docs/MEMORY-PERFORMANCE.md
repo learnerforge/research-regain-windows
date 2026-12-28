@@ -39,4 +39,4 @@ Large blocklists can exceed this budget. Use compact normalized suffix structure
 
 ## Initial measured datapoint
 
-On 2026-12-28, a single x64 Release build on a GitHub-hosted Windows runner recorded **3.89 MiB peak working set** and **0.74 MiB peak private bytes** during a 15-second idle probe. The executable was 306,688 bytes. Its self-test passed. This validates only a small idle command-line process on that runner; it does not validate sustained enforcement, large rulesets, or a future service + UI + kernel-filter total. Keep the 15 MB target open until repeated laptop and load tests are complete.
+On 2026-12-28, a single x64 Release build on a GitHub-hosted Windows runner recorded **3.88 MiB peak working set** and **0.75 MiB peak private bytes** during a 15-second idle probe. The executable was 306,688 bytes. Its self-test passed. This validates only a small idle command-line process on that runner; it does not validate sustained enforcement, large rulesets, or a future service + UI + kernel-filter total. Keep the 15 MB target open until repeated laptop and load tests are complete.
