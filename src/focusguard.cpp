@@ -281,7 +281,7 @@ bool ValidateAdultFeed(const std::wstring& path,AdultFeedInfo& info){
         std::string t=Trim(WithoutCR(line));
         if(t.rfind("! Title:",0)==0&&t.find("HaGeZi")!=std::string::npos&&t.find("NSFW")!=std::string::npos)title=true;
         if(t.rfind("! License:",0)==0&&t.find("hagezi/dns-blocklists")!=std::string::npos)license=true;
-        if(t.rfind("! Version:",0)==0){info.version=Trim(t.substr(9));version=!info.version.empty();}
+        if(t.rfind("! Version:",0)==0){info.version=Trim(t.substr(10));version=!info.version.empty();}
         if(t.rfind("! Number of entries:",0)==0){
             try{declared=static_cast<size_t>(std::stoull(Trim(t.substr(20))));entryCount=true;}
             catch(...){return false;}
