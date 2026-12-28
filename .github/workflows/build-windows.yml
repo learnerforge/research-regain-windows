@@ -2,8 +2,8 @@ name: Build Windows MVP
 
 on:
   push:
-    branches: [research/05-roadmap-traceability]
-    paths: ['src/**', 'CMakeLists.txt', '.github/workflows/build-windows.yml', 'README.md']
+    branches: [research/05-roadmap-traceability, feature/applocker-app-control]
+    paths: ['src/**', 'scripts/**', 'docs/**', 'CMakeLists.txt', '.github/workflows/build-windows.yml', 'README.md']
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,19 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Run self-test
         run: .\\build\\Release\\FocusGuard.exe self-test
+      - name: Parse AppLocker helper and run self-test
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $scriptPath = (Resolve-Path '.\\scripts\\FocusGuard-AppControl.ps1').Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | Format-List | Out-String | Write-Error
+            exit 1
+          }
+          & "$env:WINDIR\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -File $scriptPath -Action SelfTest
+          if ($LASTEXITCODE -ne 0) { throw 'AppLocker helper self-test failed.' }
       - name: Measure idle process memory
         shell: pwsh
         run: |
@@ -49,11 +62,23 @@ jobs:
       - name: Report executable size
         shell: pwsh
         run: (Get-Item .\\build\\Release\\FocusGuard.exe).Length
+      - name: Package Windows preview
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build\\package | Out-Null
+          Copy-Item build\\Release\\FocusGuard.exe build\\package\\FocusGuard.exe
+          Copy-Item scripts\\FocusGuard-AppControl.ps1 build\\package\\FocusGuard-AppControl.ps1
+          Copy-Item docs\\WINDOWS-MVP.md build\\package\\README-Windows-MVP.md
+          Copy-Item docs\\APP-CONTROL-APPLOCKER.md build\\package\\README-AppControl.md
+          Compress-Archive -Path build\\package\\* -DestinationPath build\\FocusGuard-Windows-x64.zip -Force
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: FocusGuard-windows-x64-preview
-          path: build/Release/FocusGuard.exe
+          path: |
+            build/Release/FocusGuard.exe
+            build/FocusGuard-Windows-x64.zip
+            scripts/FocusGuard-AppControl.ps1
           if-no-files-found: error
           retention-days: 14
       - name: Publish preview executable
@@ -63,8 +88,9 @@ jobs:
         run: |
           $tag = 'focusguard-mvp-preview'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          $assets = @('.\\build\\Release\\FocusGuard.exe', '.\\build\\FocusGuard-Windows-x64.zip', '.\\scripts\\FocusGuard-AppControl.ps1')
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag .\\build\\Release\\FocusGuard.exe --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes 'Unsigned early preview build. Domain blocking only; read README and docs before using.'
+            gh release create $tag $assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes 'Unsigned development preview. Hosts-file website rules plus an opt-in AppLocker helper. AppLocker changes require a pre-existing enabled local EXE policy; read the included documentation before use.'
           } else {
-            gh release upload $tag .\\build\\Release\\FocusGuard.exe --repo $env:GITHUB_REPOSITORY --clobber
+            gh release upload $tag $assets --repo $env:GITHUB_REPOSITORY --clobber
           }
