@@ -230,10 +230,16 @@ bool BackupHosts(const std::wstring& hosts,std::wstring& backup){
     return CopyFileW(hosts.c_str(),backup.c_str(),TRUE)!=FALSE;
 }
 void RemoveTemp(const std::wstring& p){if(!p.empty())DeleteFileW(p.c_str());}
-bool DownloadAdultFeed(std::wstring& downloaded){
-    wchar_t tempDir[MAX_PATH]{};DWORD n=GetTempPathW(MAX_PATH,tempDir);
-    if(!n||n>=MAX_PATH)return false;
-    wchar_t tempFile[MAX_PATH]{};if(!GetTempFileNameW(tempDir,L"fga",0,tempFile))return false;
+bool DownloadAdultFeed(std::wstring& downloaded,bool privilegedUpdate){
+    std::wstring tempDir;
+    if(privilegedUpdate){
+        if(!MakeBackupDirectory(tempDir))return false;
+    }else{
+        wchar_t path[MAX_PATH]{};DWORD n=GetTempPathW(MAX_PATH,path);
+        if(!n||n>=MAX_PATH)return false;
+        tempDir=path;
+    }
+    wchar_t tempFile[MAX_PATH]{};if(!GetTempFileNameW(tempDir.c_str(),L"fga",0,tempFile))return false;
     downloaded=tempFile;
     HINTERNET session=WinHttpOpen(L"FocusGuard/0.3",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                   WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
@@ -394,7 +400,7 @@ int AdultCommand(int argc,wchar_t** argv){
     if(action==L"self-test")return AdultSelfTest();
     if(action==L"validate"||action==L"update"){
         if(action==L"update"&&!Admin()){std::wcerr<<L"Administrator rights required. Reopen Terminal as administrator.\n";return 5;}
-        std::wstring feed;if(!DownloadAdultFeed(feed)){std::cerr<<"Could not download the fixed HTTPS HaGeZi NSFW feed. Check internet connectivity; no hosts-file change was made.\n";return 6;}
+        std::wstring feed;if(!DownloadAdultFeed(feed,action==L"update")){std::cerr<<"Could not download the fixed HTTPS HaGeZi NSFW feed. Check internet connectivity; no hosts-file change was made.\n";return 6;}
         AdultFeedInfo info;bool valid=ValidateAdultFeed(feed,info);
         if(!valid){RemoveTemp(feed);std::cerr<<"Feed validation failed; no hosts-file change was made.\n";return 7;}
         if(action==L"validate"){
