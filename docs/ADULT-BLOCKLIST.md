@@ -99,3 +99,16 @@ This is not a measurement of the Windows DNS Client service's resolver-cache mem
 ## Recovery
 
 Use `FocusGuard.exe adult remove` from an elevated terminal. The command removes only the FocusGuard adult section and leaves the manual FocusGuard block and unrelated hosts-file rows intact. A backup remains in %ProgramData%\FocusGuard\Backups.
+
+## Initial Windows CI validation results
+
+On 2026-12-28, GitHub-hosted Windows x64 CI compiled the executable, ran the native and adult-parser self-tests, downloaded and validated the live feed, parsed the AppLocker helper, and completed package creation. The live feed reported version **2026.1228.0810.35**, **314,143** valid rules, and **5,943,306 bytes**. The resulting hosts block is estimated at approximately **10.02 MiB** using batches of eight names per IPv4 and IPv6 mapping line.
+
+Peak process measurements from the final recorded run:
+
+| Command | Peak working set | Peak private bytes |
+|---|---:|---:|
+| Idle 15-second probe | 4.48 MiB | 0.93 MiB |
+| `adult validate` (network download + streaming parse) | 10.89 MiB | 2.13 MiB |
+
+Executable size: **363,008 bytes**. These figures are from one GitHub-hosted Windows runner, not from your laptop. The updater's final hosts-file replacement operation and the Windows DNS Client cache impact have not yet been measured on a physical device.
