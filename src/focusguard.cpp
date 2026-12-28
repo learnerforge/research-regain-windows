@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <sddl.h>
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -199,14 +200,23 @@ bool Save(const std::set<std::string>& ds){
         DeleteFileW(temp.c_str());std::cerr<<"Hosts-file update failed. Run as Administrator.\n";return false;}
     FlushDns();return true;
 }
+bool ApplyBackupDirectoryAcl(const std::wstring& path){
+    PSECURITY_DESCRIPTOR descriptor=nullptr;
+    if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)",SDDL_REVISION_1,&descriptor,nullptr))return false;
+    BOOL ok=SetFileSecurityW(path.c_str(),
+        DACL_SECURITY_INFORMATION|PROTECTED_DACL_SECURITY_INFORMATION,descriptor);
+    LocalFree(descriptor);return ok!=FALSE;
+}
 bool MakeBackupDirectory(std::wstring& backupDir){
     wchar_t root[MAX_PATH]{};DWORD n=GetEnvironmentVariableW(L"ProgramData",root,MAX_PATH);
     if(!n||n>=MAX_PATH)return false;
     std::wstring app=std::wstring(root)+L"\\FocusGuard";
     if(!CreateDirectoryW(app.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)return false;
+    if(!ApplyBackupDirectoryAcl(app))return false;
     backupDir=app+L"\\Backups";
     if(!CreateDirectoryW(backupDir.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)return false;
-    return true;
+    return ApplyBackupDirectoryAcl(backupDir);
 }
 bool BackupHosts(const std::wstring& hosts,std::wstring& backup){
     std::wstring dir;if(!MakeBackupDirectory(dir))return false;
