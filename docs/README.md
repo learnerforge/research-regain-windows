@@ -6,6 +6,7 @@
 
 ## Engineering design
 - [System architecture](ARCHITECTURE.md)
+- [AppLocker application-control integration](APP-CONTROL-APPLOCKER.md)
 - [Network and data-flow model](DATA-FLOWS.md)
 - [Threat model and security controls](THREAT-MODEL.md)
 - [Safety hazards and recovery](SAFETY-HAZARDS.md)
