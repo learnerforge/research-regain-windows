@@ -2,7 +2,7 @@
 
 A small, local-first Windows focus and blocking prototype inspired by the public behavior of Regain. This is an independent project; it does not contain Regain's proprietary code.
 
-<release-status>Unsigned development preview — not production-approved.</release-status>
+**Unsigned development preview — not production-approved.**
 
 ## What is implemented
 
