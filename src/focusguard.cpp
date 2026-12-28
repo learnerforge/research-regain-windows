@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <algorithm>
+#include <cstring>
 #include <iostream>
 #include <set>
 #include <sstream>
@@ -69,6 +70,7 @@ bool Parse(const std::string& s,std::set<std::string>& ds,std::string& pre,std::
     if(!found){pre=s;post.clear();return e==std::string::npos;}
     if(e==std::string::npos||e<b||s.find(BEGIN,b+strlen(BEGIN))!=std::string::npos||
        s.find(END,e+strlen(END))!=std::string::npos)return false;
+    if((b>0&&s[b-1]!='\n')||(e+strlen(END)<s.size()&&s[e+strlen(END)]!='\r'&&s[e+strlen(END)]!='\n'))return false;
     size_t nl=s.rfind('\n',b),start=nl==std::string::npos?0:nl+1,finish=e+strlen(END);
     size_t next=s.find('\n',finish);if(next!=std::string::npos)finish=next+1;
     pre=s.substr(0,start);post=s.substr(finish);
