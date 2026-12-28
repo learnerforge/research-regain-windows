@@ -15,7 +15,7 @@ This checklist separates automated evidence from validation that requires a real
 - [x] Idle and adult-feed validation process memory probes complete below the 15 MiB process threshold.
 - [x] Windows ZIP package is created.
 
-Recorded run 52265880019: 4.42 MiB idle working set / 0.86 MiB private bytes; 10.92 MiB adult-feed validation working set / 2.14 MiB private bytes. These are one hosted runner's measurements and not a product-wide or OS-wide memory guarantee.
+Recorded branch-head run 52349803751: 4.43 MiB idle working set / 0.87 MiB private bytes; 10.87 MiB adult-feed validation working set / 2.13 MiB private bytes. The repeated build for the release-notes workflow update is run 52350065768. These are one hosted runner's measurements and not a product-wide or OS-wide memory guarantee.
 
 ## Implemented protections (source-level)
 
