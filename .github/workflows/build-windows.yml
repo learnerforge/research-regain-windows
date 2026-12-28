@@ -107,7 +107,25 @@ jobs:
           Copy-Item docs\\WINDOWS-MVP.md build\\package\\README-Windows-MVP.md
           Copy-Item docs\\APP-CONTROL-APPLOCKER.md build\\package\\README-AppControl.md
           Copy-Item docs\\ADULT-BLOCKLIST.md build\\package\\README-Adult-Blocking.md
+          Copy-Item docs\\GETTING-STARTED.md build\\package\\README-Getting-Started.md
+          $packageFiles = Get-ChildItem build\\package -File | Sort-Object Name
+          $packageHashes = foreach ($file in $packageFiles) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            "{0}  {1}" -f $hash, $file.Name
+          }
+          $packageHashes | Set-Content build\\package\\SHA256SUMS.txt -Encoding ascii
           Compress-Archive -Path build\\package\\* -DestinationPath build\\FocusGuard-Windows-x64.zip -Force
+          $releaseFiles = @(
+            '.\\build\\Release\\FocusGuard.exe',
+            '.\\build\\FocusGuard-Windows-x64.zip',
+            '.\\scripts\\FocusGuard-AppControl.ps1'
+          )
+          $releaseHashes = foreach ($path in $releaseFiles) {
+            $file = Get-Item -LiteralPath $path
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            "{0}  {1}" -f $hash, $file.Name
+          }
+          $releaseHashes | Set-Content build\\SHA256SUMS.txt -Encoding ascii
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -125,9 +143,9 @@ jobs:
         run: |
           $tag = 'focusguard-mvp-preview'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
-          $assets = @('.\\build\\Release\\FocusGuard.exe', '.\\build\\FocusGuard-Windows-x64.zip', '.\\scripts\\FocusGuard-AppControl.ps1')
+          $assets = @('.\\build\\Release\\FocusGuard.exe', '.\\build\\FocusGuard-Windows-x64.zip', '.\\scripts\\FocusGuard-AppControl.ps1', '.\\build\\SHA256SUMS.txt')
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag $assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes 'Unsigned development preview. Includes hosts-file domain rules, an adult-domain feed updater, and an opt-in AppLocker helper. Adult coverage is curated, not exhaustive; read the included documentation before use.'
+            gh release create $tag $assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes 'Unsigned development preview. Includes hosts-file domain rules, a manually invoked curated adult-domain feed updater, and an opt-in AppLocker PowerShell helper. Read README-Getting-Started.md before use. Adult coverage is not exhaustive. No GUI or anti-administrator guarantee is provided. Verify SHA256SUMS.txt; checksums are not a substitute for a code signature.'
           } else {
             gh release upload $tag $assets --repo $env:GITHUB_REPOSITORY --clobber
           }
