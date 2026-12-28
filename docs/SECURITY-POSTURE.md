@@ -10,7 +10,7 @@
 | Privileged writes | Hosts edits require an Administrator token | A determined administrator can edit or remove the policy |
 | Hosts integrity | Only explicitly marked FocusGuard sections are rewritten | No tamper-resistant service or driver |
 | Atomicity | New file is written beside hosts and replaced atomically | Filesystem/OS failure can still interrupt an operation |
-| Recovery | Adult updater backs up hosts before replace; backup directory DACL allows SYSTEM and Administrators only | Recovery is manual; backups need retention management |
+| Recovery | Manual and adult hosts edits back up the original hosts file before replacement; backup directory DACL allows SYSTEM and Administrators only | Recovery is manual; backups need retention management |
 | Feed source | Fixed HTTPS GitHub raw host and fixed path; no user-controlled URL | Trust depends on source account, GitHub, TLS and DNS/proxy configuration |
 | Feed validation | Strict Adblock domain-rule syntax, hostname checks, byte/count/line limits, metadata and declared-count match | No detached signature from feed publisher |
 | Feed data | Only hostnames are accepted; rules cannot specify arbitrary IPs, commands or URL paths | A malicious list could still deny access to legitimate domains |
@@ -29,6 +29,7 @@
 
 ### Not protected against
 - Local Administrator, SYSTEM, kernel-level malware, offline disk modification, or a user booting another operating system.
+- A failure of the backup storage or disk itself; backups are local and are not an independent recovery medium.
 - Browser-specific DoH, VPN, proxy, direct IP connections, alternate network stacks or applications bypassing the Windows system hosts resolver.
 - A compromised or malicious upstream feed publisher. The updater uses HTTPS and strict syntax validation, but the feed is not independently signed.
 - Newly created adult websites or domains not present in the chosen feed.
@@ -47,4 +48,4 @@
 
 ## Release posture
 
-The application remains unsigned development software. The adult-domain updater is optional and manually invoked. It does not create a service, startup task, driver, firewall rule, DNS resolver change, or browser extension.
+The application remains unsigned development software. The adult-domain updater is optional and manually invoked. The command-line utility does not create a service, startup task, driver, firewall rule, DNS resolver change, or browser extension. Both manual and adult hosts-file edits now require a successful local backup before replacement. See [Getting started](GETTING-STARTED.md) for operating and recovery steps and [Release checklist](RELEASE-CHECKLIST.md) for outstanding acceptance gates.
