@@ -210,6 +210,7 @@ bool BackupHosts(const std::wstring& hosts,std::wstring& backup){
     name<<L"hosts-"<<std::setfill(L'0')<<std::setw(4)<<t.wYear
         <<std::setw(2)<<t.wMonth<<std::setw(2)<<t.wDay<<L"-"
         <<std::setw(2)<<t.wHour<<std::setw(2)<<t.wMinute<<std::setw(2)<<t.wSecond
+        <<L"-"<<std::setw(3)<<t.wMilliseconds
         <<L"-"<<GetCurrentProcessId()<<L".bak";
     backup=dir+L"\\"+name.str();
     return CopyFileW(hosts.c_str(),backup.c_str(),TRUE)!=FALSE;
