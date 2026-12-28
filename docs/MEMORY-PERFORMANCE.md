@@ -45,4 +45,4 @@ These are single-host idle observations, not laptop validation, active-session m
 
 ## Adult feed validation measurement
 
-The native `adult validate` command downloaded and streamed the 5.94 MB HaGeZi NSFW feed on a GitHub-hosted Windows x64 runner. Peak working set was **10.89 MiB** and peak private bytes were **2.13 MiB**. This includes WinHTTP and parsing, but not the final hosts-file write or the Windows DNS Client cache after installation. The executable file size for that build was 363,008 bytes. Repeat the measurements on physical laptops before treating the 15 MB target as a product guarantee.
+The native `adult validate` command downloaded and streamed the 5.94 MB HaGeZi NSFW feed on a GitHub-hosted Windows x64 runner. Peak working set was **10.92 MiB** and peak private bytes were **2.14 MiB**. This includes WinHTTP and parsing, but not the final hosts-file write or the Windows DNS Client cache after installation. The executable file size for that build was 366,080 bytes. Repeat the measurements on physical laptops before treating the 15 MB target as a product guarantee.
