@@ -114,7 +114,7 @@ bool CopyHostsWithoutSection(const std::wstring& hosts,std::ofstream& out,
     std::ifstream in(std::filesystem::path(hosts),std::ios::binary);
     if(!in)return false;
     bool inside=false,seenBegin=false,seenEnd=false;
-    std::string line;size_t lines=0;
+    std::string line;
     while(std::getline(in,line)){
         if(line.size()>65536)return false;
         const bool hadNewline=!in.eof();
@@ -132,8 +132,12 @@ bool CopyHostsWithoutSection(const std::wstring& hosts,std::ofstream& out,
             if(hadNewline)out.put('\n');
             if(!out)return false;
         }
-        ++lines;
     }
+    if(in.bad()||inside||seenBegin!=seenEnd)return false;
+    existed=seenBegin;
+    return true;
+}
+bool Load    }
     if(in.bad()||inside||seenBegin!=seenEnd)return false;
     existed=seenBegin;
     return true;
