@@ -64,7 +64,7 @@ The update is manual; it does not run on a schedule or install a background serv
 9. Writes only a dedicated FocusGuard adult block section, preserving lines outside that section.
 10. Creates a backup under %ProgramData%\FocusGuard\Backups before replacing the hosts file; uses same-directory atomic replacement and flushes the DNS resolver cache.
 
-The downloaded domains are written in batches of eight hostnames per IPv4 line and eight per IPv6 line. Windows hosts entries support one or more hostnames per address. For the inspected feed this produces an estimated managed block of about 10.02 MiB before existing hosts-file content and comments.
+For an elevated update, the downloaded feed is staged in the protected ProgramData\FocusGuard\Backups directory before validation and installation, so an unprivileged process under the same account cannot replace the temporary feed during the privileged write. The downloaded domains are written in batches of eight hostnames per IPv4 line and eight per IPv6 line. Windows hosts entries support one or more hostnames per address. For the inspected feed this produces an estimated managed block of about 10.02 MiB before existing hosts-file content and comments.
 
 ## Coverage and bypass limitations
 
