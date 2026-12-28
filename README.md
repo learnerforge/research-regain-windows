@@ -28,4 +28,10 @@ No PR should be merged without review and validation.
 
 ## Native Windows MVP
 
-The first native Windows prototype and build instructions are in [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md). Source: `src/focusguard.cpp`. The executable is built by `.github/workflows/build-windows.yml`. This prototype implements hosts-file domain rules only; it does not yet block application launches, and the initial Windows CI idle probe measured 3.89 MiB working set / 0.74 MiB private bytes; representative workload and laptop measurements remain open.
+The first native Windows prototype and build instructions are in [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md). Source: `src/focusguard.cpp`. The executable is built by `.github/workflows/build-windows.yml`. The C++ executable implements hosts-file domain rules only. Application blocking is supplied separately by the opt-in AppLocker helper below and is not yet integrated into the executable's command menu. The latest single Windows CI idle probe measured 3.86 MiB working set / 0.75 MiB private bytes; representative workload and laptop measurements remain open.
+
+## Application blocking stage
+
+An opt-in AppLocker companion helper is included in `scripts/FocusGuard-AppControl.ps1`. Read [the AppLocker integration guide](docs/APP-CONTROL-APPLOCKER.md) before using it. It can preview, add, list, and remove per-user hash-based EXE deny rules, but only when a local EXE AppLocker collection is already enforced and the Application Identity service is already running with automatic startup. It refuses domain-joined devices and does not enable AppLocker, change service startup, or construct a broad allow-list.
+
+The helper is a one-shot Windows PowerShell 5.1 tool, not a resident process. It does not yet provide a graphical application-blocking UI or cover packaged apps, scripts, installers, DLLs, or already-running processes.

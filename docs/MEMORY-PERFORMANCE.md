@@ -36,3 +36,9 @@ Large blocklists can exceed this budget. Use compact normalized suffix structure
 - Policy reload is atomic; no interval with unintended allow-all.
 - Benchmark domain lookup at 10k, 100k, and 1M rules.
 - Stress IPv4/IPv6, TCP/UDP, QUIC, DNS cache, high connection churn, and concurrent app launches.
+
+## Initial Windows measurements (single CI host)
+
+On 2026-12-28, the x64 Release command-line process was measured in a 15-second idle probe on a GitHub-hosted Windows runner. The latest recorded run reported **3.86 MiB peak working set** and **0.75 MiB peak private bytes**; the executable file was **306,688 bytes**. The native self-test passed. The AppLocker helper's PowerShell parser check and non-mutating self-test also passed, but the AppLocker policy-writing path was not exercised on a real client machine.
+
+These are single-host idle observations, not laptop validation, active-session measurements, or a complete-product total. The PowerShell helper is a one-shot administrative tool, not resident; its transient memory has not been measured. Windows' Application Identity service is an OS component and is not counted as FocusGuard process memory. Keep the 15 MB product-wide target open until repeated idle/active laptop tests and full component accounting are complete.
