@@ -25,3 +25,7 @@ Five reviewable pull requests are planned:
 5. Implementation roadmap, ADRs, operations, and final traceability.
 
 No PR should be merged without review and validation.
+
+## Native Windows MVP
+
+The first native Windows prototype and build instructions are in [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md). Source: `src/focusguard.cpp`. The executable is built by `.github/workflows/build-windows.yml`. This prototype implements hosts-file domain rules only; it does not yet block application launches, and the initial Windows CI idle probe measured 3.89 MiB working set / 0.74 MiB private bytes; representative workload and laptop measurements remain open.
