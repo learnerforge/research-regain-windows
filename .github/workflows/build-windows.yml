@@ -20,6 +20,31 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Run self-test
         run: .\\build\\Release\\FocusGuard.exe self-test
+      - name: Measure idle process memory
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$pwd\\build\\Release\\FocusGuard.exe" -ArgumentList "memprobe" -PassThru -WindowStyle Hidden
+          $maxWorking = 0
+          $maxPrivate = 0
+          try {
+            while (-not $p.HasExited) {
+              $p.Refresh()
+              if (-not $p.HasExited) {
+                if ($p.WorkingSet64 -gt $maxWorking) { $maxWorking = $p.WorkingSet64 }
+                if ($p.PrivateMemorySize64 -gt $maxPrivate) { $maxPrivate = $p.PrivateMemorySize64 }
+              }
+              Start-Sleep -Milliseconds 250
+            }
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
+          $workingMB = [math]::Round($maxWorking / 1MB, 2)
+          $privateMB = [math]::Round($maxPrivate / 1MB, 2)
+          Write-Host "Peak idle working set: $workingMB MB"
+          Write-Host "Peak idle private bytes: $privateMB MB"
+          if ($maxWorking -ge 15MB -or $maxPrivate -ge 15MB) {
+            throw "Idle memory exceeded 15 MB target."
+          }
       - name: Report executable size
         shell: pwsh
         run: (Get-Item .\\build\\Release\\FocusGuard.exe).Length
