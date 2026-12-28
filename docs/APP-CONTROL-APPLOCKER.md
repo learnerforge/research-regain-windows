@@ -9,7 +9,11 @@
 - Explicit interactive addition of one deny rule for the current user.
 - Explicit removal of one FocusGuard-managed rule by GUID.
 - Local policy backup, concurrent-change detection, and post-change verification.
-- A Windows PowerShell 5.1 self-test that does not read or modify the computer's AppLocker policy.
+- Persistent app-rule catalog at `%ProgramData%\FocusGuard\app-rules.dat` with SHA-256 integrity check, atomic replace, and `app-rules.bak` last-known-good backup.
+- `-Action SyncStore` to rebuild the stored catalog from the live local AppLocker policy.
+- Hash-chained audit events appended to the shared `%ProgramData%\FocusGuard\audit.log` (`BLOCK_APP`, `UNBLOCK_APP`, `SYNC_APP_STORE`).
+- Protected ACL on the FocusGuard data directory and all store/backup/temp files: `SYSTEM`/`Administrators` full control, `Users` read/execute only. Internal policy fragments and backups are written atomically inside the protected data directory instead of `%TEMP%`.
+- A Windows PowerShell 5.1 self-test that does not read or modify the computer's AppLocker policy or FocusGuard data.
 
 The helper is intentionally separate from the small C++ executable in this stage. It uses Windows' built-in AppLocker PowerShell module only when the user runs it.
 
@@ -74,6 +78,12 @@ Remove exactly one managed rule (type REMOVE at the prompt):
 powershell.exe -NoProfile -File .\FocusGuard-AppControl.ps1 -Action Unblock -RuleId "GUID-FROM-LIST"
 ```
 
+Rebuild the persistent app-rule store from the current local AppLocker policy (Administrator, no interactive prompt; does not change AppLocker):
+
+```powershell
+powershell.exe -NoProfile -File .\FocusGuard-AppControl.ps1 -Action SyncStore
+```
+
 Run non-mutating helper self-tests:
 
 ```powershell
@@ -93,13 +103,16 @@ If Windows marks the downloaded script as coming from the internet, inspect it b
 5. Marks the input fragment AuditOnly; the fragment is merged only into a pre-existing local EXE collection already in Enabled mode. The helper verifies that the local EXE collection remains enabled after merge.
 6. Saves a pre-change policy backup under %ProgramData%\FocusGuard\AppLockerBackups.
 7. Detects concurrent policy changes before applying.
-8. Verifies the rule ID exists after the merge. On verification failure it attempts to restore the saved local policy and reports the backup path.
+8. Verifies the rule ID exists after the merge, then writes the full managed-rule catalog to `app-rules.dat` atomically (with `app-rules.bak`). A store write/verification failure enters the same restore path and restores the previous AppLocker policy.
+9. Appends a hash-chained `BLOCK_APP` audit event (`OK` or `ERROR`).
 
-The BLOCK confirmation makes the write explicit. The helper does not kill an already-running process.
+The BLOCK confirmation makes the write explicit. The helper does not kill an already-running process. Use `-Action List` or `-Action Status` to see whether the stored catalog is `OK`, `not present`, or `CORRUPT/UNREADABLE`; `FocusGuard.exe verify` independently checks the store checksum.
 
 ### Unblock
 
-Unblock accepts only a GUID whose rule has the exact FocusGuard-managed description. It removes that single rule, writes a backup first, detects concurrent changes, updates the local GPO policy, and verifies removal. It does not remove rules created by the user, Windows, an administrator, or another tool.
+Unblock accepts only a GUID whose rule has the exact FocusGuard-managed description. It removes that single rule, writes a backup first, detects concurrent changes, updates the local GPO policy, verifies removal, rewrites `app-rules.dat` from the resulting live policy, and appends an `UNBLOCK_APP` audit event. It does not remove rules created by the user, Windows, an administrator, or another tool.
+
+The stored catalog is a durable inventory and audit aid, not the source of enforcement. If the store is stale or corrupt, an administrator can rebuild it with `-Action SyncStore`; the live FocusGuard-managed AppLocker rules remain authoritative. Integrity checks detect accidental corruption and casual tampering but are not signatures; a local administrator can still modify local policy, the store, backups, or logs.
 
 ### Residual risks
 

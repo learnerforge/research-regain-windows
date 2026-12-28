@@ -23,19 +23,23 @@ flowchart LR
 
 | Data | Purpose | Default location | Network transfer |
 |---|---|---|---|
-| Domain rules | Blocking decisions | Local policy store | None |
-| Executable identity rules | App restrictions | Local policy store | None |
+| Domain rules | Blocking decisions | `%ProgramData%\FocusGuard\policy.dat` (+ `policy.bak`) | None |
+| Executable identity rules | App restrictions | `%ProgramData%\FocusGuard\app-rules.dat` (+ `app-rules.bak`) | None |
+| AppLocker policy backups | Recovery before app-rule changes | `%ProgramData%\FocusGuard\AppLockerBackups\` | None |
 | Session start/deadline | Session lifecycle | Local state | None |
-| Block events | User feedback / diagnostics | Bounded local log | None by default |
+| Block/policy events | User feedback / diagnostics / audit | `%ProgramData%\FocusGuard\audit.log` (+ bounded `audit.old.log`) | None by default |
 | Update metadata | Optional blocklist refresh | Memory / cache | Only if enabled |
 | Crash diagnostics | Debugging | Local opt-in export | None by default |
+
+The current native MVP implements the local policy, app-rule, backup, and audit stores above. Store files have a protected ACL (`SYSTEM`/`Administrators` full control, `Users` read/execute) and SHA-256 integrity checks; policy/app-rule updates are atomic with last-known-good backups. Audit records are hash-chained and rotate to one bounded archive at 4 MiB. These controls are not signatures: a local administrator can still modify or delete local data.
 
 ## Data minimization controls
 
 - No telemetry by default; no analytics SDK.
 - Do not collect full URLs when a domain decision suffices.
 - Do not persist process command lines, document paths, or user content.
-- Local logs have size caps, retention limits, and a clear operation.
+- Local logs have size caps, retention limits, and a clear operation. The MVP audit log caps the live file at 4 MiB and keeps one rotated archive; `history` is read-only and bounded to 200 records.
+- Blocking-policy files reject reparse points, oversized input, duplicate/malformed records, and checksum failures. Writes occur only in the protected `%ProgramData%\FocusGuard` directory with atomic replacement and rollback on hosts failure.
 - Exported diagnostics are previewed and scrubbed before user-initiated sharing.
 - HTTPS alone does not authenticate a blocklist's publisher; verify a detached signature rooted in a pinned public key.
 - Do not put secrets in logs, command-line arguments, crash dumps, or repository files.

@@ -47,6 +47,16 @@
 
 Use transparent friction, not covert persistence. A session may require an explicit delay or trusted recovery confirmation for user-initiated disablement. Do not make the product impossible to uninstall, suppress Task Manager, block Windows Update/security tools, or trap users in a broken network state. An administrator must retain a documented recovery route.
 
+## Controls implemented in the native MVP
+
+- **Protected local store:** `%ProgramData%\FocusGuard` and its files use a protected DACL (`SYSTEM`/`Administrators` full control, `Users` read/execute). Reparse points are rejected on the directory, stores, audit log, imports, and hosts-file reads/writes.
+- **Integrity and recovery:** `policy.dat` and `app-rules.dat` carry versioned headers and SHA-256 checksums over canonical bodies; writes are atomic and keep a last-known-good backup (`policy.bak`, `app-rules.bak`). Corrupt stores are refused for mutation; `restore`, `verify`, and `sync` provide explicit recovery paths. Store updates roll back if the hosts update fails.
+- **Strict parsing:** hostnames are ASCII/punycode only, normalized and validated (no wildcard, URL, single-label, IP-like/numeric-TLD, empty/overlong label, or control characters). The hosts block requires symmetric IPv4/IPv6 entries and rejects duplicated/malformed markers or unexpected lines. Import files are size-bounded and all-or-nothing.
+- **Serialized mutation:** named mutexes serialize policy/store/hosts changes and audit appends; temporary files use random names in the same directory and atomic replace with write-through.
+- **Tamper-evident local audit:** `audit.log` records seq/timestamp/actor/action/target/result with a SHA-256 previous-hash chain; rotations retain one bounded `audit.old.log`. `verify` reports chain breaks.
+- **AppLocker helper:** app-policy backups and temporary policy XML are written inside the protected data directory instead of `%TEMP%`; the persistent app-rule catalog is updated in the same transaction as policy verification, with policy restore on store failure; `-Action SyncStore` reconciles the catalog from live AppLocker policy.
+- **Honest residual risk:** checksums and hash chains are not signatures and the software is unsigned. A local administrator can stop/alter enforcement, rewrite or delete stores and logs, and bypass hosts-file blocking; root/kernel compromise remains out of scope.
+
 ## Security testing
 
-Threat-model review, static analysis, fuzzing of IPC/policy parsers, Windows Defender Application Control compatibility tests, Driver Verifier for any driver, WFP stress tests, privilege-boundary tests, update signature negative tests, and independent review before release.
+Threat-model review, static analysis, fuzzing of IPC/policy parsers, Windows Defender Application Control compatibility tests, Driver Verifier for any driver, WFP stress tests, privilege-boundary tests, update signature negative tests, and independent review before release. For the MVP, `FocusGuard.exe self-test`, `FocusGuard.exe verify`, and `FocusGuard-AppControl.ps1 -Action SelfTest` provide non-mutating regression coverage; real Administrator mutation/restore tests should be run on a disposable VM.

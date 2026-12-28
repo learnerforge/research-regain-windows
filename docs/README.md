@@ -5,6 +5,7 @@
 - [Public product observations](PUBLIC-PRODUCT-OBSERVATIONS.md)
 
 ## Engineering design
+- [Native Windows MVP and blocking-data store](WINDOWS-MVP.md)
 - [System architecture](ARCHITECTURE.md)
 - [AppLocker application-control integration](APP-CONTROL-APPLOCKER.md)
 - [Network and data-flow model](DATA-FLOWS.md)

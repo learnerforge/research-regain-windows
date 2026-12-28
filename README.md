@@ -28,10 +28,21 @@ No PR should be merged without review and validation.
 
 ## Native Windows MVP
 
-The first native Windows prototype and build instructions are in [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md). Source: `src/focusguard.cpp`. The executable is built by `.github/workflows/build-windows.yml`. The C++ executable implements hosts-file domain rules only. Application blocking is supplied separately by the opt-in AppLocker helper below and is not yet integrated into the executable's command menu. The latest single Windows CI idle probe measured 3.86 MiB working set / 0.75 MiB private bytes; representative workload and laptop measurements remain open.
+The first native Windows prototype and build instructions are in [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md). Source: `src/focusguard.cpp`. The executable is built by `.github/workflows/build-windows.yml`. The C++ executable implements hosts-file domain rules only. Application blocking is supplied separately by the opt-in AppLocker helper below and is not yet integrated into the executable's command menu. Earlier CI idle-probe numbers (3.86 MiB working set / 0.75 MiB private bytes) apply to an earlier build only; representative workload, upgraded-build, and laptop measurements remain open.
+
+### Blocking data store and security hardening
+
+The native MVP now stores all blocking data under `%ProgramData%\FocusGuard` with a protected ACL (`SYSTEM`/`Administrators` full control, `Users` read/execute only):
+
+- `policy.dat` — canonical blocked-domain policy with SHA-256 integrity check, atomic replace, and `policy.bak` last-known-good backup.
+- `app-rules.dat` — persistent app deny-rule catalog maintained by the AppLocker helper with the same checksum/backup approach.
+- `audit.log` — shared hash-chained local audit trail (`audit.old.log` bounded archive after 4 MiB).
+- `AppLockerBackups\` — pre-change AppLocker policy backups.
+
+New commands: `import`, `sync`, `restore`, `verify`, `history`. Hosts parsing is now strict (rejects malformed/duplicated/asymmetric markers and unexpected entries), writes reject reparse points, mutations are serialized with named mutexes, and store updates roll back if the hosts write fails. Run `FocusGuard.exe verify` to check stores, hosts consistency, and the audit chain. Integrity checks are checksums/hash chain, not signatures; a local administrator can still tamper with policy or logs. See [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md).
 
 ## Application blocking stage
 
 An opt-in AppLocker companion helper is included in `scripts/FocusGuard-AppControl.ps1`. Read [the AppLocker integration guide](docs/APP-CONTROL-APPLOCKER.md) before using it. It can preview, add, list, and remove per-user hash-based EXE deny rules, but only when a local EXE AppLocker collection is already enforced and the Application Identity service is already running with automatic startup. It refuses domain-joined devices and does not enable AppLocker, change service startup, or construct a broad allow-list.
 
-The helper is a one-shot Windows PowerShell 5.1 tool, not a resident process. It does not yet provide a graphical application-blocking UI or cover packaged apps, scripts, installers, DLLs, or already-running processes.
+The helper is a one-shot Windows PowerShell 5.1 tool, not a resident process. It does not yet provide a graphical application-blocking UI or cover packaged apps, scripts, installers, DLLs, or already-running processes. Block/Unblock now also persist managed rules to `app-rules.dat` (with `app-rules.bak`) and append hash-chained audit records to the shared `audit.log`; `-Action SyncStore` rebuilds the catalog from live AppLocker policy.

@@ -2,7 +2,7 @@ name: Build Windows MVP
 
 on:
   push:
-    branches: [research/05-roadmap-traceability, feature/applocker-app-control]
+    branches: [main, 'research/**', 'feature/**']
     paths: ['src/**', 'scripts/**', 'docs/**', 'CMakeLists.txt', '.github/workflows/build-windows.yml', 'README.md']
   workflow_dispatch:
 
@@ -20,6 +20,13 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Run self-test
         run: .\\build\\Release\\FocusGuard.exe self-test
+      - name: Run read-only storage verification
+        shell: pwsh
+        run: |
+          & .\\build\\Release\\FocusGuard.exe verify
+          if ($LASTEXITCODE -ne 0) { throw "FocusGuard verify failed with exit code $LASTEXITCODE." }
+          & .\\build\\Release\\FocusGuard.exe list
+          if ($LASTEXITCODE -ne 0) { throw "FocusGuard list failed with exit code $LASTEXITCODE." }
       - name: Parse AppLocker helper and run self-test
         shell: pwsh
         run: |
