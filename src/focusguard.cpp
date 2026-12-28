@@ -154,6 +154,7 @@ bool Load(std::set<std::string>& ds){
     }
     return !in.bad()&&!inside&&(seenBegin==seenEnd);
 }
+bool BackupHosts(const std::wstring& hosts,std::wstring& backup);
 bool Save(const std::set<std::string>& ds){
     const auto p=HostsPath();if(p.empty())return false;
     const auto temp=TempSibling(p,L"manual");
@@ -170,8 +171,18 @@ bool Save(const std::set<std::string>& ds){
         out<<END<<"\r\n";
     }
     out.flush();bool ok=static_cast<bool>(out);out.close();
-    if(!ok||!ReplaceFileW(p.c_str(),temp.c_str(),nullptr,REPLACEFILE_WRITE_THROUGH,nullptr,nullptr)){
-        DeleteFileW(temp.c_str());std::cerr<<"Hosts-file update failed. Run as Administrator.\n";return false;}
+    if(!ok){DeleteFileW(temp.c_str());std::cerr<<"Could not prepare the new hosts file. No change was applied.\n";return false;}
+    std::wstring backup;
+    if(!BackupHosts(p,backup)){
+        DeleteFileW(temp.c_str());
+        std::cerr<<"Could not create a protected hosts-file backup. No change was applied.\n";
+        return false;
+    }
+    if(!ReplaceFileW(p.c_str(),temp.c_str(),nullptr,REPLACEFILE_WRITE_THROUGH,nullptr,nullptr)){
+        DeleteFileW(temp.c_str());
+        std::wcerr<<L"Hosts-file update failed. Backup retained at: "<<backup<<L"\n";
+        return false;
+    }
     FlushDns();return true;
 }
 bool ApplyBackupDirectoryAcl(const std::wstring& path){
@@ -196,7 +207,7 @@ bool BackupHosts(const std::wstring& hosts,std::wstring& backup){
     std::wstring dir;if(!MakeBackupDirectory(dir))return false;
     SYSTEMTIME t{};GetLocalTime(&t);
     std::wostringstream name;
-    name<<L"hosts-adult-"<<std::setfill(L'0')<<std::setw(4)<<t.wYear
+    name<<L"hosts-"<<std::setfill(L'0')<<std::setw(4)<<t.wYear
         <<std::setw(2)<<t.wMonth<<std::setw(2)<<t.wDay<<L"-"
         <<std::setw(2)<<t.wHour<<std::setw(2)<<t.wMinute<<std::setw(2)<<t.wSecond
         <<L"-"<<GetCurrentProcessId()<<L".bak";
