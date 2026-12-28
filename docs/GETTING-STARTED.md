@@ -12,7 +12,7 @@
 - This preview is not Authenticode-signed. Windows may display an unknown-publisher or reputation warning. Do not bypass a warning unless you have independently verified the release and its checksum from a trusted project release.
 - Keep a backup of important work and ensure you can open an Administrator terminal to reverse changes.
 
-The ZIP is portable. It does not install a service, startup task, driver, browser extension, or scheduled task. Extracting it does not change Windows policy.
+The ZIP is portable. It contains the native executable, the optional AppLocker helper, the operating guide, security notes and recovery documentation, plus package SHA-256 checksums. It does not install a service, startup task, driver, browser extension, or scheduled task. Extracting it does not change Windows policy.
 
 ## Verify the package
 
