@@ -65,3 +65,7 @@ This is a single CI observation of the idle probe process, not a representative 
 ## Application-blocking companion
 
 Application launch blocking is now prototyped separately in [the AppLocker helper](APP-CONTROL-APPLOCKER.md), source at `scripts/FocusGuard-AppControl.ps1`. It is not called by the C++ executable yet and is available only when the local EXE AppLocker collection is already enforced with the Application Identity service running. Read its prerequisites and safety limits before use.
+
+## Curated adult-domain feed
+
+The native executable also supports `adult validate`, `adult update`, `adult status`, `adult remove`, and `adult self-test`. It uses the HaGeZi NSFW feed, validates only strict domain rules, downloads from a fixed HTTPS source, and streams the hosts-file update. See [Adult-content domain blocking](ADULT-BLOCKLIST.md) for source, licensing, limitations, and recovery. A complete list of every adult website cannot be guaranteed.
