@@ -183,7 +183,7 @@ bool Save(const std::set<std::string>& ds){
     if(!CopyHostsWithoutSection(p,out,BEGIN,END,existed)){out.close();DeleteFileW(temp.c_str());
         std::cerr<<"Malformed FocusGuard markers; refusing to edit.\n";return false;}
     out.seekp(0,std::ios::end);
-    if(out.tellp()>0)out<<"\\r\\n";
+    if(out.tellp()>0)out<<"\r\n";
     if(!ds.empty()){
         out<<BEGIN<<"\r\n";
         for(const auto& d:ds){out<<"0.0.0.0 "<<d<<"\r\n:: "<<d<<"\r\n";}
@@ -338,7 +338,7 @@ bool WriteAdultHosts(const std::wstring& feed,const AdultFeedInfo& info,bool rem
     std::wstring backup;
     if(!BackupHosts(hosts,backup)){RemoveTemp(temp);std::wcerr<<L"Could not create hosts-file backup. No change was applied.\n";return false;}
     if(!ReplaceFileW(hosts.c_str(),temp.c_str(),nullptr,REPLACEFILE_WRITE_THROUGH,nullptr,nullptr)){
-        RemoveTemp(temp);std::wcerr<<L"Could not atomically replace hosts file. Backup retained at: "<<backup<<L"\\n";return false;}
+        RemoveTemp(temp);std::wcerr<<L"Could not atomically replace hosts file. Backup retained at: "<<backup<<L"\n";return false;}
     FlushDns();
     std::wcout<<(removeBlock?L"Adult blocklist removed. Backup: ":L"Adult blocklist installed. Backup: ")<<backup<<L"\n";
     if(!removeBlock)std::cout<<"Installed domains: "<<info.domains<<"; feed version: "<<info.version<<"; source bytes: "<<info.bytes<<"\n";
