@@ -104,14 +104,19 @@ void FlushDns(){
 }
 bool IsValidDomainAscii(const std::string& s) {
     if(s.empty()||s.size()>253||s.find('.')==std::string::npos)return false;
+    bool hasLetter=false;
     size_t a=0;
     while(a<s.size()){
         size_t b=s.find('.',a);if(b==std::string::npos)b=s.size();size_t n=b-a;
         if(!n||n>63||s[a]=='-'||s[b-1]=='-')return false;
-        for(size_t i=a;i<b;i++){char c=s[i];if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'))return false;}
+        for(size_t i=a;i<b;i++){
+            char c=s[i];
+            if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'))return false;
+            if(c>='a'&&c<='z')hasLetter=true;
+        }
         a=b+1;
     }
-    return true;
+    return hasLetter; // Reject dotted IPv4 literals and numeric-only pseudo-domains.
 }
 bool ParseAdultRule(const std::string& raw,std::string& domain) {
     std::string line=Trim(raw);
@@ -368,6 +373,8 @@ int AdultSelfTest(){
     if(ParseAdultRule("||example.com^$third-party",d))return 2;
     if(ParseAdultRule("||*.example.com^",d))return 3;
     if(ParseAdultRule("||127.0.0.1^",d))return 4;
+    if(ParseAdultRule("||123.456^",d))return 5;
+    if(ParseAdultRule("||-bad.example^",d))return 6;
     std::cout<<"Adult blocklist parser self-test passed.\n";return 0;
 }
 int AdultCommand(int argc,wchar_t** argv){
