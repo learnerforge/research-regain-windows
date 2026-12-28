@@ -131,6 +131,7 @@ int wmain(int argc,wchar_t** argv){
     if(argc<2){Help();return 0;}std::wstring cmd=argv[1];
     if(cmd==L"help"||cmd==L"--help"||cmd==L"-h"){Help();return 0;}
     if(cmd==L"self-test")return Test();
+    if(cmd==L"memprobe"){std::cout<<"Idle memory probe running for 15 seconds.\n";Sleep(15000);return 0;}
     if(cmd==L"status"||cmd==L"list"){
         std::set<std::string> ds;if(!Load(ds)){std::cerr<<"Cannot read or parse hosts file.\n";return 2;}
         std::cout<<"Managed domains: "<<ds.size()<<"\n";for(auto& d:ds)std::cout<<"  "<<d<<"\n";return 0;
