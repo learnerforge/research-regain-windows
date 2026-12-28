@@ -27,14 +27,15 @@ jobs:
           $maxWorking = 0
           $maxPrivate = 0
           try {
-            while (-not $p.HasExited) {
+            for ($i = 0; $i -lt 72; $i++) {
               $p.Refresh()
-              if (-not $p.HasExited) {
-                if ($p.WorkingSet64 -gt $maxWorking) { $maxWorking = $p.WorkingSet64 }
-                if ($p.PrivateMemorySize64 -gt $maxPrivate) { $maxPrivate = $p.PrivateMemorySize64 }
-              }
+              if ($p.HasExited) { break }
+              if ($p.WorkingSet64 -gt $maxWorking) { $maxWorking = $p.WorkingSet64 }
+              if ($p.PrivateMemorySize64 -gt $maxPrivate) { $maxPrivate = $p.PrivateMemorySize64 }
               Start-Sleep -Milliseconds 250
             }
+            $p.Refresh()
+            if (-not $p.HasExited) { throw "Memory probe did not exit within 18 seconds." }
           } finally {
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
           }
