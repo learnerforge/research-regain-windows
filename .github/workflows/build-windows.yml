@@ -133,6 +133,7 @@ jobs:
           path: |
             build/Release/FocusGuard.exe
             build/FocusGuard-Windows-x64.zip
+            build/SHA256SUMS.txt
             scripts/FocusGuard-AppControl.ps1
           if-no-files-found: error
           retention-days: 14
