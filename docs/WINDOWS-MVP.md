@@ -56,8 +56,8 @@ The x64 Release build compiled and its self-test passed on a GitHub-hosted Windo
 
 | Metric | Observed value |
 |---|---:|
-| Peak process working set | 3.89 MiB |
-| Peak private bytes | 0.74 MiB |
+| Peak process working set | 3.88 MiB |
+| Peak private bytes | 0.75 MiB |
 | Executable file size | 306,688 bytes |
 
 This is a single CI observation of the idle probe process, not a representative stress test or a guarantee for all PCs. The next validation must measure repeated runs, actual hosts-file operations, larger domain sets, and long-duration operation on supported Windows laptop builds. The executable has no always-on service in this MVP, so these figures must not be generalized to a future full product.
