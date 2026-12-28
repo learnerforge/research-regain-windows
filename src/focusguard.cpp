@@ -137,11 +137,6 @@ bool CopyHostsWithoutSection(const std::wstring& hosts,std::ofstream& out,
     existed=seenBegin;
     return true;
 }
-bool Load    }
-    if(in.bad()||inside||seenBegin!=seenEnd)return false;
-    existed=seenBegin;
-    return true;
-}
 bool Load(std::set<std::string>& ds){
     std::ifstream in(std::filesystem::path(HostsPath()),std::ios::binary);
     if(!in)return false;
