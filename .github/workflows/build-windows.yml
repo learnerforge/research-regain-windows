@@ -147,8 +147,20 @@ jobs:
           $tag = 'focusguard-mvp-preview'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           $assets = @('.\\build\\Release\\FocusGuard.exe', '.\\build\\FocusGuard-Windows-x64.zip', '.\\scripts\\FocusGuard-AppControl.ps1', '.\\build\\SHA256SUMS.txt')
+          $notes = @'
+          Unsigned Windows x64 development preview. This is a portable command-line utility, not a finished GUI or tamper-proof parental-control product.
+
+          Includes managed hosts-file domain blocking, an opt-in manually updated adult-domain feed, a separate optional AppLocker PowerShell helper, operating/recovery documentation, and SHA-256 checksums.
+
+          Start with GETTING-STARTED.md. Run read-only self-tests and adult validate before making changes. Hosts-file updates require Administrator rights and create a local backup. AppLocker requires a pre-existing enabled local EXE policy and must be tested in a recoverable VM first.
+
+          Adult-domain coverage is curated, not exhaustive. Hosts-file filtering can be bypassed by direct IP, DoH, VPN, proxy, tunnels and app-specific resolvers. A local Administrator can remove the controls.
+
+          The binary is unsigned. Physical Windows validation, real AppLocker enforcement testing, DNS Client performance testing, and independent security review remain required. SHA-256 checksums help detect transfer corruption but are not a substitute for a trusted code signature.
+          '@
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag $assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes 'Unsigned development preview. Includes hosts-file domain rules, a manually invoked curated adult-domain feed updater, and an opt-in AppLocker PowerShell helper. Read GETTING-STARTED.md before use. Adult coverage is not exhaustive. No GUI or anti-administrator guarantee is provided. Verify SHA256SUMS.txt; checksums are not a substitute for a code signature.'
+            gh release create $tag $assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'FocusGuard Windows MVP preview' --notes $notes
           } else {
             gh release upload $tag $assets --repo $env:GITHUB_REPOSITORY --clobber
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title 'FocusGuard Windows MVP preview' --notes $notes --prerelease
           }
