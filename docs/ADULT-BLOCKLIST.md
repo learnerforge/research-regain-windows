@@ -108,7 +108,7 @@ Peak process measurements from the final recorded run:
 
 | Command | Peak working set | Peak private bytes |
 |---|---:|---:|
-| Idle 15-second probe | 4.48 MiB | 0.93 MiB |
-| `adult validate` (network download + streaming parse) | 10.89 MiB | 2.13 MiB |
+| Idle 15-second probe | 4.42 MiB | 0.86 MiB |
+| `adult validate` (network download + streaming parse) | 10.92 MiB | 2.14 MiB |
 
-Executable size: **363,008 bytes**. These figures are from one GitHub-hosted Windows runner, not from your laptop. The updater's final hosts-file replacement operation and the Windows DNS Client cache impact have not yet been measured on a physical device.
+Executable size: **366,080 bytes**. These figures are from one GitHub-hosted Windows runner, not from your laptop. The updater's final hosts-file replacement operation and the Windows DNS Client cache impact have not yet been measured on a physical device.
