@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <iostream>
 #include <set>
 #include <sstream>
@@ -30,32 +31,6 @@ std::wstring HostsPath() {
     UINT n = GetWindowsDirectoryW(win, MAX_PATH);
     if (!n || n >= MAX_PATH) return L"";
     return std::wstring(win) + L"\\System32\\drivers\\etc\\hosts";
-}
-bool ReadAll(const std::wstring& p, std::string& out) {
-    HANDLE h=CreateFileW(p.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-                         nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
-    if(h==INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER z{};
-    if(!GetFileSizeEx(h,&z)||z.QuadPart<0||z.QuadPart>16*1024*1024){CloseHandle(h);return false;}
-    out.assign(static_cast<size_t>(z.QuadPart),'\0');
-    DWORD got=0; bool ok=out.empty()||ReadFile(h,out.data(),static_cast<DWORD>(out.size()),&got,nullptr);
-    CloseHandle(h); return ok&&got==out.size();
-}
-bool AtomicWrite(const std::wstring& p,const std::string& data) {
-    std::wstring t=p+L".focusguard.tmp."+std::to_wstring(GetCurrentProcessId());
-    HANDLE h=CreateFileW(t.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_TEMPORARY,nullptr);
-    if(h==INVALID_HANDLE_VALUE)return false;
-    size_t pos=0; bool ok=true;
-    while(pos<data.size()){
-        DWORD n=static_cast<DWORD>(std::min<size_t>(data.size()-pos,1024*1024)),w=0;
-        if(!WriteFile(h,data.data()+pos,n,&w,nullptr)||w!=n){ok=false;break;} pos+=w;
-    }
-    if(ok)ok=FlushFileBuffers(h)!=FALSE;
-    CloseHandle(h);
-    if(!ok||!ReplaceFileW(p.c_str(),t.c_str(),nullptr,REPLACEFILE_WRITE_THROUGH,nullptr,nullptr)){
-        DeleteFileW(t.c_str());return false;
-    }
-    return true;
 }
 std::string Trim(std::string s) {
     const char* ws=" \t\r\n"; size_t a=s.find_first_not_of(ws);
@@ -391,7 +366,36 @@ int AdultSelfTest(){
     if(ParseAdultRule("||127.0.0.1^",d))return 4;
     if(ParseAdultRule("||123.456^",d))return 5;
     if(ParseAdultRule("||-bad.example^",d))return 6;
-    std::cout<<"Adult blocklist parser self-test passed.\n";return 0;
+
+    wchar_t tempDir[MAX_PATH]{};DWORD n=GetTempPathW(MAX_PATH,tempDir);
+    if(!n||n>=MAX_PATH)return 7;
+    wchar_t input[MAX_PATH]{},output[MAX_PATH]{};
+    if(!GetTempFileNameW(tempDir,L"fgi",0,input))return 8;
+    if(!GetTempFileNameW(tempDir,L"fgo",0,output)){DeleteFileW(input);return 9;}
+    bool ok=true;
+    {
+        std::ofstream fixture(std::filesystem::path(input),std::ios::binary|std::ios::trunc);
+        fixture<<"127.0.0.1 localhost\r\n# keep this line\r\n"<<ADULT_BEGIN
+               <<"\r\n0.0.0.0 adult.example test.example\r\n"<<ADULT_END
+               <<"\r\n# keep this too\r\n";
+        ok=static_cast<bool>(fixture);
+    }
+    bool existed=false;
+    if(ok){
+        std::ofstream cleaned(std::filesystem::path(output),std::ios::binary|std::ios::trunc);
+        ok=cleaned&&CopyHostsWithoutSection(input,cleaned,ADULT_BEGIN,ADULT_END,existed);
+    }
+    if(ok&&existed){
+        std::ifstream check(std::filesystem::path(output),std::ios::binary);
+        std::string result((std::istreambuf_iterator<char>(check)),std::istreambuf_iterator<char>());
+        ok=result.find("localhost")!=std::string::npos&&
+           result.find("# keep this line")!=std::string::npos&&
+           result.find("# keep this too")!=std::string::npos&&
+           result.find("adult.example")==std::string::npos;
+    }else ok=false;
+    DeleteFileW(input);DeleteFileW(output);
+    if(!ok)return 10;
+    std::cout<<"Adult blocklist parser and hosts-section self-tests passed.\n";return 0;
 }
 int AdultCommand(int argc,wchar_t** argv){
     if(argc<3){std::wcerr<<L"Usage: FocusGuard.exe adult status|update|remove|validate|self-test\n";return 2;}
