@@ -9,6 +9,8 @@
 - [AppLocker application-control integration](APP-CONTROL-APPLOCKER.md)
 - [Network and data-flow model](DATA-FLOWS.md)
 - [Threat model and security controls](THREAT-MODEL.md)
+- [Current security posture](SECURITY-POSTURE.md)
+- [Adult-content domain blocking](ADULT-BLOCKLIST.md)
 - [Safety hazards and recovery](SAFETY-HAZARDS.md)
 - [Memory and performance budget](MEMORY-PERFORMANCE.md)
 - [Validation and test plan](VALIDATION.md)
