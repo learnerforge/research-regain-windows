@@ -102,13 +102,13 @@ Use `FocusGuard.exe adult remove` from an elevated terminal. The command removes
 
 ## Initial Windows CI validation results
 
-On 2026-12-28, GitHub-hosted Windows x64 CI compiled the executable, ran the native and adult-parser self-tests, downloaded and validated the live feed, parsed the AppLocker helper, and completed package creation. The live feed reported version **2026.1228.0810.35**, **314,143** valid rules, and **5,943,306 bytes**. The resulting hosts block is estimated at approximately **10.02 MiB** using batches of eight names per IPv4 and IPv6 mapping line.
+On 2026-12-28, GitHub-hosted Windows x64 CI run [52349803751](https://github.com/thinker047/research-regain/actions/runs/52349803751) compiled the executable, ran the native and adult-parser self-tests, downloaded and validated the live feed, parsed the AppLocker helper, and completed package creation. The live feed reported version **2026.1228.0810.35**, **314,143** valid rules, and **5,943,306 bytes**. The resulting hosts block is estimated at approximately **10.02 MiB** using batches of eight names per IPv4 and IPv6 mapping line.
 
 Peak process measurements from the final recorded run:
 
 | Command | Peak working set | Peak private bytes |
 |---|---:|---:|
-| Idle 15-second probe | 4.42 MiB | 0.86 MiB |
-| `adult validate` (network download + streaming parse) | 10.92 MiB | 2.14 MiB |
+| Idle 15-second probe | 4.43 MiB | 0.87 MiB |
+| `adult validate` (network download + streaming parse) | 10.87 MiB | 2.13 MiB |
 
-Executable size: **366,080 bytes**. These figures are from one GitHub-hosted Windows runner, not from your laptop. The updater's final hosts-file replacement operation and the Windows DNS Client cache impact have not yet been measured on a physical device.
+Executable size: **366,592 bytes**. These figures are from one GitHub-hosted Windows runner, not from your laptop. The updater's final hosts-file replacement operation and the Windows DNS Client cache impact have not yet been measured on a physical device.
