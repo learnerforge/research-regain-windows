@@ -23,7 +23,7 @@ function Import-FocusGuardAppLockerModule {
 
 function Test-FocusGuardAdministrator {
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
-    $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
+    $principal = [System.Security.Principal.WindowsPrincipal]::new($identity)
     return $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
@@ -101,7 +101,7 @@ function Write-FocusGuardPolicyFile {
     if (-not [System.IO.Directory]::Exists($directory)) {
         [void][System.IO.Directory]::CreateDirectory($directory)
     }
-    [System.IO.File]::WriteAllText($fullPath, $Document.OuterXml, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($fullPath, $Document.OuterXml, ([System.Text.UTF8Encoding]::new($false)))
     return $fullPath
 }
 
@@ -149,7 +149,7 @@ function New-FocusGuardDenyPolicy {
         [Parameter(Mandatory = $true)][string]$ExecutablePath
     )
 
-    $generatedXml = New-AppLockerPolicy -FileInformation @($FileInformation) -RuleType Hash -User $UserSid -RuleNamePrefix 'FocusGuard' -Xml
+    $generatedXml = $FileInformation | New-AppLockerPolicy -RuleType Hash -User $UserSid -RuleNamePrefix 'FocusGuard' -Xml
     if ([string]::IsNullOrWhiteSpace([string]$generatedXml)) {
         throw 'AppLocker did not generate a hash rule for this file.'
     }
