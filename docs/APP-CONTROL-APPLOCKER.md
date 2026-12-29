@@ -112,7 +112,7 @@ The BLOCK confirmation makes the write explicit. The helper does not kill an alr
 
 Unblock accepts only a GUID whose rule has the exact FocusGuard-managed description. It removes that single rule, writes a backup first, detects concurrent changes, updates the local GPO policy, verifies removal, rewrites `app-rules.dat` from the resulting live policy, and appends an `UNBLOCK_APP` audit event. It does not remove rules created by the user, Windows, an administrator, or another tool.
 
-The stored catalog is a durable inventory and audit aid, not the source of enforcement. If the store is stale or corrupt, an administrator can rebuild it with `-Action SyncStore`; the live FocusGuard-managed AppLocker rules remain authoritative. Integrity checks detect accidental corruption and casual tampering but are not signatures; a local administrator can still modify local policy, the store, backups, or logs.
+The stored catalog is a durable inventory and audit aid, not the source of enforcement. If the store is stale or corrupt, an administrator can rebuild it with `-Action SyncStore`; the live FocusGuard-managed AppLocker rules remain authoritative. Stored rule IDs must be canonical lowercase GUIDs and duplicates are rejected. Integrity checks detect accidental corruption and casual tampering but are not signatures; a local administrator can still modify local policy, the store, backups, or logs. Audit appends validate the last record's hash and previous-record linkage, and refuse to append to a corrupt or unterminated log.
 
 ### Residual risks
 

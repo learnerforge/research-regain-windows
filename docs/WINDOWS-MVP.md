@@ -13,8 +13,9 @@
 - `import <hostname-list.txt>` validates and adds plain hostname lines (blank lines and `#` comments ignored). The import is all-or-nothing and bounded to 4 MiB.
 - `sync` applies the stored policy to the hosts file, repairing drift. If no policy store exists yet, it migrates the existing hosts-managed block into a store first.
 - `restore` restores the last-known-good `policy.bak` after checksum validation, quarantines a corrupt current store, and resynchronizes hosts.
-- `verify` checks the policy store, backup, app-rule store, hosts block consistency, and the audit hash chain. Read-only.
-- `history [1..200]` prints recent audit records (default 20).
+- `verify` checks the policy store, policy backup, app-rule store and backup, hosts block consistency, and the audit hash chain. Read-only.
+- `history [1..200]` prints the most recent audit records from the live log and rotated archive (default 20). Read-only.
+- Successful `add`/`remove` audit records use result `OK` when state changed and `NOCHANGE` when the domain was already present/absent.
 - `self-test` runs non-privileged, non-mutating validation tests.
 
 Example from an elevated PowerShell or Windows Terminal:
@@ -43,9 +44,11 @@ All FocusGuard blocking data lives under `%ProgramData%\FocusGuard` (resolved wi
 | `AppLockerBackups\` | AppLocker helper | Pre-change AppLocker policy XML backups | Written atomically with protected ACL |
 | `policy.corrupt.dat` | `FocusGuard.exe restore` | Quarantined corrupt policy for inspection | Written only during restore |
 
-The data directory and store files use a protected DACL: `SYSTEM` and `Administrators` have full control; `Users` have read/execute only. Standard users can list status but cannot modify policy, app rules, backups, or audit data. Writes are rejected if the data directory or store files are reparse points or fail integrity checks. Policy updates roll back the store if the hosts update fails; `verify` detects store/hosts mismatch and `sync` repairs it.
+The data directory and store files use a protected DACL: `SYSTEM` and `Administrators` have full control; `Users` have read/execute only. Standard users can list status but cannot modify policy, app rules, backups, or audit data. Writes are rejected if the data directory, store files, backups, or audit logs are reparse points or fail integrity checks. Policy updates roll back both `policy.dat` and `policy.bak` to their prior contents if the hosts update fails; `verify` detects store/hosts mismatch and `sync` repairs it.
 
-The app-rule store is an inventory/audit cache, not the enforcement source: AppLocker's local policy remains authoritative. `Block` and `Unblock` update the store inside the same verification block, so a store write failure restores the previous AppLocker policy. `FocusGuard-AppControl.ps1 -Action SyncStore` rebuilds the store from current FocusGuard-managed AppLocker rules.
+The audit log is verified as a full hash chain before every C++ append; corrupt, out-of-sequence, or unterminated logs are refused until repaired or explicitly archived by an administrator. The PowerShell helper also validates the last record's hash and linkage before appending and refuses corrupt/unterminated logs. Rotation keeps one bounded `audit.old.log`, so older history beyond that single archive is intentionally discarded.
+
+The app-rule store is an inventory/audit cache, not the enforcement source: AppLocker's local policy remains authoritative. Rule IDs must be canonical lowercase GUIDs and duplicate IDs are rejected. `Block` and `Unblock` update the store inside the same verification block, so a store write failure restores the previous AppLocker policy. `FocusGuard-AppControl.ps1 -Action SyncStore` rebuilds the store from current FocusGuard-managed AppLocker rules.
 
 Integrity checks are SHA-256 checksums and a hash chain, not digital signatures. They detect accidental corruption and casual tampering; a local administrator can still replace or delete the files, rewrite history, or alter enforcement. The audit log is tamper-evident, not tamper-proof.
 
@@ -54,6 +57,7 @@ Integrity checks are SHA-256 checksums and a hash chain, not digital signatures.
 - Reads the Windows hosts file from the system Windows directory and rejects reparse points.
 - Refuses to proceed if FocusGuard markers are malformed, duplicated, asymmetric, contain unexpected tokens/lines, or are not canonical valid hostnames.
 - Rewrites only its managed section; other hosts-file content is preserved byte-for-byte.
+- Rejects hosts files containing NUL bytes (for example UTF-16 files) rather than appending ASCII text into an incompatible encoding.
 - Uses random temporary file names in the same directory, flushes, and replaces atomically with `ReplaceFileW`/`MoveFileExW`.
 - Uses named mutexes to serialize policy/store/hosts mutations and audit appends.
 - Flushes the Windows DNS resolver cache when the resolver API is available.

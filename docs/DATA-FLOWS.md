@@ -38,7 +38,7 @@ The current native MVP implements the local policy, app-rule, backup, and audit 
 - No telemetry by default; no analytics SDK.
 - Do not collect full URLs when a domain decision suffices.
 - Do not persist process command lines, document paths, or user content.
-- Local logs have size caps, retention limits, and a clear operation. The MVP audit log caps the live file at 4 MiB and keeps one rotated archive; `history` is read-only and bounded to 200 records.
+- Local logs have size caps, retention limits, and a clear operation. The MVP audit log caps the live file at 4 MiB and keeps one rotated archive; `history` is read-only, bounded to 200 records, and includes the rotated archive. Appends verify chain integrity first and refuse corrupt or unterminated logs.
 - Blocking-policy files reject reparse points, oversized input, duplicate/malformed records, and checksum failures. Writes occur only in the protected `%ProgramData%\FocusGuard` directory with atomic replacement and rollback on hosts failure.
 - Exported diagnostics are previewed and scrubbed before user-initiated sharing.
 - HTTPS alone does not authenticate a blocklist's publisher; verify a detached signature rooted in a pinned public key.

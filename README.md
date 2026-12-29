@@ -2,7 +2,7 @@
 
 This repository is an independent, evidence-led research and engineering plan for a free Windows application providing strict website blocking, application blocking, and focus enforcement.
 
-**Status:** research and design only. No Windows enforcement engine is implemented or security-validated yet.
+**Status:** early prototype. The native Windows hosts-file MVP (`src/focusguard.cpp`) and opt-in AppLocker helper (`scripts/FocusGuard-AppControl.ps1`) are unsigned development software, not production security products and not independently security-validated. The wider service/driver/UI architecture remains research and design only.
 
 Start with [the research index](docs/README.md). The documentation explicitly separates verified public facts, inferences, unknowns, and proposed designs. It does not claim access to Regain's private source code or internal telemetry.
 
@@ -39,7 +39,7 @@ The native MVP now stores all blocking data under `%ProgramData%\FocusGuard` wit
 - `audit.log` — shared hash-chained local audit trail (`audit.old.log` bounded archive after 4 MiB).
 - `AppLockerBackups\` — pre-change AppLocker policy backups.
 
-New commands: `import`, `sync`, `restore`, `verify`, `history`. Hosts parsing is now strict (rejects malformed/duplicated/asymmetric markers and unexpected entries), writes reject reparse points, mutations are serialized with named mutexes, and store updates roll back if the hosts write fails. Run `FocusGuard.exe verify` to check stores, hosts consistency, and the audit chain. Integrity checks are checksums/hash chain, not signatures; a local administrator can still tamper with policy or logs. See [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md).
+New commands: `import`, `sync`, `restore`, `verify`, `history`. Hosts parsing is strict (rejects malformed/duplicated/asymmetric markers, unexpected entries, and UTF-16/NUL-corrupted files), writes reject reparse points, mutations are serialized with named mutexes, and store/backup changes roll back if the hosts write fails. The audit log verifies its chain before appending, refuses corrupt or unterminated logs, and `history` includes the rotated archive. Run `FocusGuard.exe verify` to check policy/app stores and backups, hosts consistency, and the audit chain. Integrity checks are checksums/hash chain, not signatures; a local administrator can still tamper with policy or logs. See [docs/WINDOWS-MVP.md](docs/WINDOWS-MVP.md).
 
 ## Application blocking stage
 

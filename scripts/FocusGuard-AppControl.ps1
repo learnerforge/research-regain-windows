@@ -177,10 +177,34 @@ function Write-FocusGuardAtomicTextFile {
     if (-not [System.IO.Directory]::Exists($directory)) {
         [void][System.IO.Directory]::CreateDirectory($directory)
     }
+    $isReparse = { param([string]$Candidate)
+        if (-not [System.IO.File]::Exists($Candidate)) { return $false }
+        $candidateItem = Get-Item -LiteralPath $Candidate -Force
+        if (($candidateItem.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
+            throw "Refusing to replace a directory: $Candidate"
+        }
+        if (($candidateItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Refusing to replace a reparse point: $Candidate"
+        }
+        return $false
+    }
+    [void](& $isReparse $Path)
+    if (-not [string]::IsNullOrWhiteSpace($BackupPath)) {
+        [void](& $isReparse $BackupPath)
+    }
     $temp = Join-Path $directory (".focusguard-{0}.tmp" -f [Guid]::NewGuid().ToString('N'))
     $encoding = [System.Text.UTF8Encoding]::new($false)
     try {
-        [System.IO.File]::WriteAllBytes($temp, $encoding.GetBytes($Content))
+        $bytes = $encoding.GetBytes($Content)
+        $stream = [System.IO.FileStream]::new(
+            $temp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        try {
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+        }
+        finally {
+            $stream.Dispose()
+        }
         Set-FocusGuardPathAcl -Path $temp
         if ([System.IO.File]::Exists($Path)) {
             $replaceBackup = $BackupPath
@@ -195,7 +219,7 @@ function Write-FocusGuardAtomicTextFile {
                     [System.IO.File]::Delete($replaceBackup)
                 }
             }
-            elseif (-not [string]::IsNullOrWhiteSpace($BackupPath)) {
+            else {
                 Set-FocusGuardPathAcl -Path $BackupPath
             }
         }
@@ -224,20 +248,29 @@ function Get-FocusGuardAppRecords {
     if (-not $body.EndsWith("`n")) {
         throw 'App rule store body does not end with a newline.'
     }
+    $seenIds = @{}
     foreach ($line in $body.Substring(0, $body.Length - 1).Split("`n")) {
         if ([string]::IsNullOrEmpty($line)) { throw 'App rule store contains an empty record.' }
         $parts = $line.Split('|')
         if ($parts.Count -ne 3) { throw 'App rule store record has an unexpected shape.' }
         $parsedId = [Guid]::Empty
-        if (-not [Guid]::TryParse($parts[0], [ref]$parsedId)) {
-            throw 'App rule store contains an invalid rule ID.'
+        if (-not [Guid]::TryParse($parts[0], [ref]$parsedId) -or
+            $parsedId.ToString() -cne $parts[0]) {
+            throw 'App rule store contains an invalid or non-canonical rule ID.'
+        }
+        if ($seenIds.ContainsKey($parts[0])) {
+            throw 'App rule store contains a duplicate rule ID.'
         }
         if ($parts[1] -notmatch '^[0-9a-f]{64}$') {
             throw 'App rule store contains an invalid hash.'
         }
-        if ($parts[2] -notmatch '^[A-Za-z0-9%._~-]+$') {
+        if ($parts[2].Length -gt 2048 -or $parts[2] -notmatch '^[A-Za-z0-9%._~-]+$') {
             throw 'App rule store contains an invalid escaped name.'
         }
+        if ($records.Count -ge 10000) {
+            throw 'App rule store exceeds the maximum rule count.'
+        }
+        $seenIds[$parts[0]] = $true
         $records += [pscustomobject]@{
             RuleId = $parsedId.ToString()
             Hash   = $parts[1]
@@ -251,11 +284,21 @@ function Save-FocusGuardAppRecords {
     param([Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Records)
 
     $builder = New-Object System.Text.StringBuilder
-    foreach ($record in @($Records | Sort-Object RuleId)) {
+    $seenIds = @{}
+    $sorted = @($Records | Sort-Object RuleId)
+    if ($sorted.Count -gt 10000) {
+        throw 'Refusing to store more than 10000 app rules.'
+    }
+    foreach ($record in $sorted) {
         $parsedId = [Guid]::Empty
         if (-not [Guid]::TryParse([string]$record.RuleId, [ref]$parsedId)) {
             throw 'Refusing to store an invalid rule ID.'
         }
+        $canonicalId = $parsedId.ToString()
+        if ($seenIds.ContainsKey($canonicalId)) {
+            throw 'Refusing to store duplicate app rule IDs.'
+        }
+        $seenIds[$canonicalId] = $true
         $hash = ([string]$record.Hash).ToLowerInvariant()
         if ($hash -notmatch '^[0-9a-f]{64}$') {
             throw 'Refusing to store an invalid file hash.'
@@ -264,7 +307,7 @@ function Save-FocusGuardAppRecords {
         if ($name -notmatch '^[A-Za-z0-9%._~-]+$') {
             throw 'Refusing to store an invalid escaped file name.'
         }
-        [void]$builder.AppendFormat("{0}|{1}|{2}`n", $parsedId.ToString(), $hash, $name)
+        [void]$builder.AppendFormat("{0}|{1}|{2}`n", $canonicalId, $hash, $name)
     }
     $content = New-FocusGuardHashedStore -Header $script:AppHeader -Body $builder.ToString()
     Write-FocusGuardAtomicTextFile -Path $script:AppStoreFile -Content $content -BackupPath $script:AppStoreBackup
@@ -353,10 +396,16 @@ function Get-FocusGuardLastAuditRecord {
     }
     $parts = $line.Split('|')
     if ($parts.Count -ne 8) { return $null }
-    if ($parts[7] -notmatch '^[0-9a-f]{64}$') { return $null }
+    for ($i = 0; $i -lt 7; $i++) {
+        if ([string]::IsNullOrEmpty($parts[$i])) { return $null }
+    }
+    if ($parts[6] -notmatch '^[0-9a-f]{64}$' -or $parts[7] -notmatch '^[0-9a-f]{64}$') { return $null }
     $seq = [long]0
     if (-not [long]::TryParse($parts[0], [ref]$seq) -or $seq -lt 1) { return $null }
-    return [pscustomobject]@{ Seq = $seq; Hash = $parts[7] }
+    $prefix = ($parts[0..6] -join '|')
+    $expectedHash = Get-FocusGuardSha256Hex -Bytes ([System.Text.Encoding]::UTF8.GetBytes($prefix))
+    if ($expectedHash -cne $parts[7]) { return $null }
+    return [pscustomobject]@{ Seq = $seq; Hash = $parts[7]; Prev = $parts[6] }
 }
 
 function Add-FocusGuardAuditEvent {
@@ -383,6 +432,9 @@ function Add-FocusGuardAuditEvent {
             $text = $null
             if ([System.IO.File]::Exists($script:AuditLogFile)) {
                 $text = Read-FocusGuardTextFile -Path $script:AuditLogFile -MaxBytes (16 * 1024 * 1024)
+                if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) {
+                    throw 'Audit log is missing its trailing newline; refusing to append.'
+                }
             }
             if ($null -ne $text -and [System.Text.Encoding]::UTF8.GetByteCount($text) -gt $script:AuditMaxBytes) {
                 $last = Get-FocusGuardLastAuditRecord -Text $text
@@ -402,8 +454,14 @@ function Add-FocusGuardAuditEvent {
             else {
                 if ([System.IO.File]::Exists($script:AuditOldFile)) {
                     $oldText = Read-FocusGuardTextFile -Path $script:AuditOldFile -MaxBytes (16 * 1024 * 1024)
-                    $lastOld = Get-FocusGuardLastAuditRecord -Text $oldText
-                    if ($null -ne $lastOld) { $prev = $lastOld.Hash }
+                    if ($oldText.Length -gt 0) {
+                        if (-not $oldText.EndsWith("`n")) {
+                            throw 'Audit archive is missing its trailing newline; refusing to append.'
+                        }
+                        $lastOld = Get-FocusGuardLastAuditRecord -Text $oldText
+                        if ($null -eq $lastOld) { throw 'Audit archive is corrupt; refusing to append.' }
+                        $prev = $lastOld.Hash
+                    }
                 }
             }
             $utc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
@@ -434,10 +492,6 @@ function Add-FocusGuardAuditEvent {
         Write-Warning ("FocusGuard audit log append failed: {0}" -f $_.Exception.Message)
     }
 }
-
-# __PSAPPEND__
-
-
 
 function Import-FocusGuardAppLockerModule {
     Import-Module -Name AppLocker -ErrorAction Stop
@@ -855,8 +909,14 @@ function Invoke-FocusGuardUnblock {
 function Invoke-FocusGuardSyncStore {
     Assert-FocusGuardAdministrator
     Import-FocusGuardAppLockerModule
-    $policy = Get-FocusGuardLocalPolicy
-    $count = Save-FocusGuardAppStoreFromDocument -Document $policy
+    try {
+        $policy = Get-FocusGuardLocalPolicy
+        $count = Save-FocusGuardAppStoreFromDocument -Document $policy
+    }
+    catch {
+        Add-FocusGuardAuditEvent -Action 'SYNC_APP_STORE' -Target '0' -Result 'ERROR'
+        throw
+    }
     Add-FocusGuardAuditEvent -Action 'SYNC_APP_STORE' -Target ([string]$count) -Result 'OK'
     Write-Host ("FocusGuard app rule store synchronized from local AppLocker policy: {0} managed rules." -f $count)
 }
@@ -910,6 +970,10 @@ function Invoke-FocusGuardSelfTest {
     $lastAudit = Get-FocusGuardLastAuditRecord -Text ($auditLine + "`n")
     if ($null -eq $lastAudit -or $lastAudit.Seq -ne 1 -or $lastAudit.Hash -cne $auditParts[7]) {
         throw 'Self-test failed: audit record parser mismatch.'
+    }
+    $tamperedAudit = $auditLine.Replace('example.com', 'tampered.example')
+    if ($null -ne (Get-FocusGuardLastAuditRecord -Text ($tamperedAudit + "`n"))) {
+        throw 'Self-test failed: tampered audit record was accepted.'
     }
     Write-Host 'AppLocker helper self-test passed. No Windows policy or FocusGuard data was read or modified.'
 }

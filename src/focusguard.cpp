@@ -17,6 +17,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -232,6 +233,7 @@ bool WriteAllAndFlush(HANDLE h, const std::string& data) {
 bool AtomicWriteRaw(const std::wstring& p, const std::string& data,
                     const std::wstring* backupPath, bool secureAcl) {
     if (IsReparse(p)) return false;
+    if (backupPath && IsReparse(*backupPath)) return false;
     size_t slash = p.find_last_of(L"\\/");
     std::wstring dir = (slash == std::wstring::npos) ? L"." : p.substr(0, slash);
     std::wstring temp;
@@ -411,8 +413,7 @@ bool IsGuidLike(const std::string& s) {
             if (s[i] != '-') return false;
         } else {
             char c = s[i];
-            bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
-                       (c >= 'A' && c <= 'F');
+            bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
             if (!hex) return false;
         }
     }
@@ -423,6 +424,7 @@ bool ParseAppRulesStore(const std::string& raw, size_t* count) {
     std::string body;
     if (!ParseHashedStore(raw, APP_HEADER, body)) return false;
     size_t n = 0;
+    std::set<std::string> ids;
     if (!body.empty()) {
         if (body.back() != '\n') return false;
         size_t start = 0;
@@ -443,6 +445,7 @@ bool ParseAppRulesStore(const std::string& raw, size_t* count) {
             }
             if (parts.size() != 3) return false;
             if (!IsGuidLike(parts[0]) || !IsHexHash(parts[1], true)) return false;
+            if (!ids.insert(parts[0]).second) return false;
             if (parts[2].empty() || parts[2].size() > 2048) return false;
             for (unsigned char c : parts[2]) {
                 bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
@@ -544,17 +547,6 @@ bool ParseAuditLine(const std::string& line, unsigned long long& seq, std::strin
     return true;
 }
 
-bool LastAuditRecord(const std::string& content, unsigned long long& seq, std::string& hash) {
-    size_t end = content.size();
-    while (end > 0 && (content[end - 1] == '\n' || content[end - 1] == '\r')) end--;
-    if (end == 0) return false;
-    size_t start = content.rfind('\n', end - 1);
-    start = (start == std::string::npos) ? 0 : start + 1;
-    std::string line = content.substr(start, end - start);
-    std::string prev;
-    return ParseAuditLine(line, seq, prev, hash);
-}
-
 bool VerifyAuditContent(const std::string& content, const std::string& expectedFirstPrev,
                         bool requireFirstPrev, size_t& count, std::string& lastHash,
                         std::string& error) {
@@ -613,36 +605,43 @@ bool AppendAudit(const std::string& action, const std::string& target, const std
     std::wstring logPath = DataFile(L"audit.log");
     std::wstring oldPath = DataFile(L"audit.old.log");
     if (logPath.empty() || oldPath.empty()) return false;
+
+    std::string oldContent;
+    ReadStatus ors = ReadFileBytes(oldPath, kMaxAuditRead, oldContent);
+    if (ors == ReadStatus::Error) return false;
+    std::string oldLastHash;
+    if (ors == ReadStatus::Ok && !oldContent.empty()) {
+        size_t oldCount = 0;
+        std::string oldErr;
+        if (!VerifyAuditContent(oldContent, "", false, oldCount, oldLastHash, oldErr)) return false;
+    }
+    const std::string genesis(64, '0');
+    const std::string expectedFirst = oldLastHash.empty() ? genesis : oldLastHash;
+
     std::string content;
     ReadStatus rs = ReadFileBytes(logPath, kMaxAuditRead, content);
     if (rs == ReadStatus::Error) return false;
     if (rs == ReadStatus::Missing) content.clear();
-    const std::string genesis(64, '0');
-    std::string prev = genesis;
+
+    std::string prev = expectedFirst;
     unsigned long long seq = 1;
-    if (content.size() > kMaxAuditBytes) {
-        unsigned long long oldSeq = 0;
-        std::string oldHash;
-        if (!LastAuditRecord(content, oldSeq, oldHash)) return false;
-        if (!WriteSecureFile(oldPath, content)) return false;
-        if (!DeleteFileW(logPath.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
-        prev = oldHash;
-        content.clear();
-    } else if (!content.empty()) {
-        unsigned long long lastSeq = 0;
-        std::string lastHash;
-        if (!LastAuditRecord(content, lastSeq, lastHash)) return false;
+    bool rotate = false;
+    if (!content.empty()) {
+        size_t count = 0;
+        std::string lastHash, err;
+        if (!VerifyAuditContent(content, expectedFirst, true, count, lastHash, err)) return false;
         prev = lastHash;
-        seq = lastSeq + 1;
-    } else {
-        std::string oldContent;
-        if (ReadFileBytes(oldPath, kMaxAuditRead, oldContent) == ReadStatus::Ok && !oldContent.empty()) {
-            unsigned long long oldSeq = 0;
-            std::string oldHash;
-            if (!LastAuditRecord(oldContent, oldSeq, oldHash)) return false;
-            prev = oldHash;
+        if (content.size() > kMaxAuditBytes) {
+            rotate = true;
+        } else {
+            seq = static_cast<unsigned long long>(count) + 1;
         }
     }
+    if (rotate) {
+        if (!WriteSecureFile(oldPath, content)) return false;
+        if (!DeleteFileW(logPath.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+    }
+
     std::string line;
     if (!BuildAuditLine(seq, UtcNow(), CurrentActor(), SanitizeToken(action, 32),
                         SanitizeToken(target), SanitizeToken(result, 16), prev, line)) return false;
@@ -673,6 +672,7 @@ std::wstring HostsPath() {
 
 bool Parse(const std::string& s, std::set<std::string>& ds, std::string& pre,
            std::string& post, bool& found) {
+    if (s.find('\0') != std::string::npos) return false;
     size_t b = s.find(BEGIN);
     size_t e = s.find(END);
     found = (b != std::string::npos);
@@ -882,24 +882,40 @@ bool GetWritablePolicy(std::set<std::string>& ds, bool& hadStore) {
     return true;
 }
 
-bool RollbackStore(const std::set<std::string>& original, bool hadStore) {
-    std::wstring path = DataFile(L"policy.dat");
-    if (path.empty()) return false;
-    if (hadStore) {
-        std::string raw = SerializePolicy(original);
-        return !raw.empty() && WriteSecureFile(path, raw, nullptr);
-    }
-    return DeleteFileW(path.c_str()) != FALSE || GetLastError() == ERROR_FILE_NOT_FOUND;
-}
-
 bool SavePolicyAndHosts(const std::set<std::string>& ds,
                         const std::set<std::string>& original, bool hadStore) {
+    std::wstring policyPath = DataFile(L"policy.dat");
+    std::wstring backupPath = DataFile(L"policy.bak");
+    if (policyPath.empty() || backupPath.empty()) return false;
+    std::string oldPolicyRaw, oldBackupRaw;
+    bool hadPolicyRaw = ReadFileBytes(policyPath, kMaxPolicyBytes, oldPolicyRaw) == ReadStatus::Ok;
+    bool hadBackupRaw = ReadFileBytes(backupPath, kMaxPolicyBytes, oldBackupRaw) == ReadStatus::Ok;
+
     if (!SavePolicyStore(ds)) {
         std::cerr << "Policy store update failed.\n";
         return false;
     }
     if (!SaveHosts(ds)) {
-        bool rolled = RollbackStore(original, hadStore);
+        bool rolled = true;
+        if (hadStore) {
+            if (hadPolicyRaw) {
+                rolled = AtomicWriteRaw(policyPath, oldPolicyRaw, nullptr, true);
+            } else {
+                std::string raw = SerializePolicy(original);
+                rolled = !raw.empty() && AtomicWriteRaw(policyPath, raw, nullptr, true);
+            }
+            if (rolled) {
+                if (hadBackupRaw) {
+                    rolled = AtomicWriteRaw(backupPath, oldBackupRaw, nullptr, true);
+                } else if (!DeleteFileW(backupPath.c_str()) &&
+                           GetLastError() != ERROR_FILE_NOT_FOUND) {
+                    rolled = false;
+                }
+            }
+        } else {
+            rolled = (DeleteFileW(policyPath.c_str()) != FALSE ||
+                      GetLastError() == ERROR_FILE_NOT_FOUND);
+        }
         std::cerr << (rolled ? "Policy store rolled back after hosts update failure.\n"
                              : "Warning: policy store rollback failed; run 'verify'.\n");
         return false;
@@ -1005,6 +1021,19 @@ int CmdVerify() {
             std::cout << "App rule store: OK (" << count << " rules)\n";
         } else {
             std::cout << "App rule store: CORRUPT/UNREADABLE\n";
+            healthy = false;
+        }
+        std::wstring appBackupPath = DataFile(L"app-rules.bak");
+        std::string backupRaw;
+        ReadStatus brs = appBackupPath.empty() ? ReadStatus::Error
+                                               : ReadFileBytes(appBackupPath, kMaxPolicyBytes, backupRaw);
+        size_t backupCount = 0;
+        if (brs == ReadStatus::Missing) {
+            std::cout << "App rule backup: missing (no prior version)\n";
+        } else if (brs == ReadStatus::Ok && ParseAppRulesStore(backupRaw, &backupCount)) {
+            std::cout << "App rule backup: OK (" << backupCount << " rules)\n";
+        } else {
+            std::cout << "App rule backup: CORRUPT/UNREADABLE\n";
             healthy = false;
         }
     }
@@ -1121,10 +1150,15 @@ int CmdHistory(int argc, wchar_t** argv) {
         limit = v;
     }
     std::wstring logPath = DataFile(L"audit.log");
-    std::string content;
-    if (logPath.empty() || ReadFileBytes(logPath, kMaxAuditRead, content) != ReadStatus::Ok) {
-        std::cout << "No audit log records found.\n";
-        return 0;
+    std::wstring oldPath = DataFile(L"audit.old.log");
+    std::string content, oldContent;
+    ReadStatus rs = logPath.empty() ? ReadStatus::Error
+                                    : ReadFileBytes(logPath, kMaxAuditRead, content);
+    ReadStatus ors = oldPath.empty() ? ReadStatus::Error
+                                     : ReadFileBytes(oldPath, kMaxAuditRead, oldContent);
+    if (rs == ReadStatus::Error || ors == ReadStatus::Error) {
+        std::cerr << "Cannot read the audit log.\n";
+        return 2;
     }
     size_t count = 0;
     std::string err;
@@ -1133,11 +1167,19 @@ int CmdHistory(int argc, wchar_t** argv) {
         std::cerr << "Warning: audit chain verification failed: " << err << "\n";
     }
     std::vector<std::string> lines;
-    std::istringstream in(content);
-    std::string line;
-    while (std::getline(in, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (!line.empty()) lines.push_back(line);
+    auto appendLines = [&lines](const std::string& text) {
+        std::istringstream in(text);
+        std::string line;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (!line.empty()) lines.push_back(line);
+        }
+    };
+    if (ors == ReadStatus::Ok) appendLines(oldContent);
+    if (rs == ReadStatus::Ok) appendLines(content);
+    if (lines.empty()) {
+        std::cout << "No audit log records found.\n";
+        return 0;
     }
     size_t start = lines.size() > limit ? lines.size() - limit : 0;
     for (size_t i = start; i < lines.size(); i++) std::cout << lines[i] << "\n";
@@ -1269,6 +1311,10 @@ int Test() {
         appCount != 1) return 11;
     std::string badApp = appRaw + "x";
     if (ParseAppRulesStore(badApp, &appCount)) return 12;
+    std::string dupBody = appBody + appBody;
+    std::string dupRaw;
+    if (!wrap(APP_HEADER, dupBody, dupRaw) || ParseAppRulesStore(dupRaw, &appCount)) return 18;
+    if (Parse(std::string(sample) + '\0', bad, pre, post, f)) return 19;
 
     std::string line1, line2;
     std::string genesis(64, '0');
@@ -1358,12 +1404,13 @@ int wmain(int argc, wchar_t** argv) {
     bool hadStore = false;
     if (!GetWritablePolicy(ds, hadStore)) return 2;
     std::set<std::string> original = ds;
+    std::vector<std::pair<std::string, bool>> changed;
     if (cmd == L"clear") {
         ds.clear();
     } else if (cmd == L"add") {
-        for (const auto& d : args) ds.insert(d);
+        for (const auto& d : args) changed.push_back({d, ds.insert(d).second});
     } else {
-        for (const auto& d : args) ds.erase(d);
+        for (const auto& d : args) changed.push_back({d, ds.erase(d) != 0});
     }
     if (ds.size() > kMaxDomains) {
         std::cerr << "Policy exceeds maximum domain count.\n";
@@ -1374,7 +1421,7 @@ int wmain(int argc, wchar_t** argv) {
         AuditOrWarn("CLEAR_DOMAINS", "*");
     } else {
         const char* action = (cmd == L"add") ? "ADD_DOMAIN" : "REMOVE_DOMAIN";
-        for (const auto& d : args) AuditOrWarn(action, d);
+        for (const auto& c : changed) AuditOrWarn(action, c.first, c.second ? "OK" : "NOCHANGE");
     }
     std::cout << "Hosts file updated and blocking data stored. Managed domains: " << ds.size() << "\n";
     return 0;
